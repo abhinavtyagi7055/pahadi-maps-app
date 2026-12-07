@@ -58,6 +58,15 @@ If you prefer separate terminals:
 
    Keep this terminal open. Check `http://localhost:8080/health`; a healthy API returns JSON with status `ok`.
 
+   If this workspace is linked to Neon with `neon init`, start the backend from the repository root instead so the Neon CLI injects the linked database URL without printing or copying credentials:
+
+   ```powershell
+   Set-Location "C:\flutter app\pahadi_maps_app"
+   .\node_modules\.bin\neon-env.cmd run -- cmd.exe /c npm.cmd --prefix backend run dev
+   ```
+
+   The root `Start Pahadi Maps.bat` launcher detects a linked Neon project and uses this command automatically. The CLI configuration and local connection file are ignored by Git; production deployments still need `DATABASE_URL` set in the hosting provider's secret settings.
+
 2. Start an emulator from Android Studio's Device Manager, or run `flutter emulators --launch Pixel_9a`.
 3. In another terminal, launch the app:
 

@@ -153,6 +153,25 @@ if (-not (Test-Path -LiteralPath (Join-Path $backend 'node_modules'))) {
   }
 }
 
+$neonEnvRunner = Join-Path $root 'node_modules\.bin\neon-env.cmd'
+$hasNeonProject = Test-Path -LiteralPath (Join-Path $root '.neon')
+if ($hasNeonProject -and -not (Test-Path -LiteralPath (Join-Path $root 'node_modules'))) {
+  Write-Step 'Installing Neon environment dependencies'
+  Push-Location $root
+  try {
+    & npm.cmd ci
+    if ($LASTEXITCODE -ne 0) {
+      throw 'npm ci failed while installing Neon environment dependencies.'
+    }
+  } finally {
+    Pop-Location
+  }
+}
+$useNeonDatabase = $hasNeonProject -and (Test-Path -LiteralPath $neonEnvRunner)
+if ($hasNeonProject -and -not $useNeonDatabase) {
+  throw 'The Neon environment runner is missing. Run npm ci in the repository root, then retry.'
+}
+
 if (-not (Test-Path -LiteralPath (Join-Path $frontend '.dart_tool\package_config.json'))) {
   Write-Step 'Restoring Flutter dependencies'
   Push-Location $frontend
@@ -177,10 +196,17 @@ if (-not (Test-ApiHealth)) {
   }
 
   Write-Host 'Starting the backend in a separate PowerShell window.'
+  $backendWorkingDirectory = $backend
+  $backendCommand = 'npm.cmd run dev'
+  if ($useNeonDatabase) {
+    Write-Host 'Using the linked Neon database for this local session.'
+    $backendWorkingDirectory = $root
+    $backendCommand = "& '$neonEnvRunner' run -- cmd.exe /c npm.cmd --prefix backend run dev"
+  }
   Start-Process `
     -FilePath 'powershell.exe' `
-    -WorkingDirectory $backend `
-    -ArgumentList @('-NoExit', '-Command', 'npm.cmd run dev') | Out-Null
+    -WorkingDirectory $backendWorkingDirectory `
+    -ArgumentList @('-NoExit', '-Command', $backendCommand) | Out-Null
 
   $deadline = (Get-Date).AddSeconds(60)
   while ((Get-Date) -lt $deadline -and -not (Test-ApiHealth)) {
