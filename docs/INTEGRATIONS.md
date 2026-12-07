@@ -73,7 +73,7 @@ ON CONFLICT (user_id) DO NOTHING;
 SELECT user_id FROM collision_test_devices;
 ```
 
-Both accounts must be signed in on separate phones with **Start safety tracking** active. Call `POST /v1/moderation/test/collision-simulation` with `{"testUserIds":["<user-id-1>","<user-id-2>"],"confirmBothRecipientsAreTestDevices":true}` and the moderator token in `x-moderator-token`. The endpoint selects a loaded Dehradun road, generates transient synthetic telemetry, and sends a visibly labeled TEST warning only to those two connected accounts; it does not persist the simulated locations or send push notifications. The app must be connected to the deployed backend for this test. Never use real accounts as test devices.
+One or two allowlisted test accounts can receive the simulation. Each recipient must be connected with **Start safety tracking** active. Call `POST /v1/moderation/test/collision-simulation` with `{"testUserIds":["<user-id-1>"],"confirmRecipientsAreTestDevices":true}` (or include a second ID) and the moderator token in `x-moderator-token`. The endpoint selects a loaded Dehradun road, generates transient synthetic telemetry, and sends a visibly labeled TEST warning only to the listed connected accounts; it does not persist the simulated locations or send push notifications. The app must be connected to the deployed backend for this test. Never use real accounts as test devices.
 
 The authenticated `DELETE /v1/account` endpoint removes the user and associated SOS, telemetry, push, and business records.
 

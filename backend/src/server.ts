@@ -7,6 +7,7 @@ import helmet from 'helmet';
 import { WebSocket, WebSocketServer } from 'ws';
 import { z } from 'zod';
 import { createToken, requireAuth, type AuthenticatedRequest } from './auth.js';
+import { collisionSimulationRequestSchema } from './collision-simulation.js';
 import { config } from './config.js';
 import { pool } from './db.js';
 import { requestPhoneVerification, sendPhoneVerification, verifyPhoneCode } from './phone-otp.js';
@@ -329,20 +330,16 @@ app.post('/v1/moderation/test/collision-simulation', async (request, response, n
       return;
     }
 
-    const input = z.object({
-      testUserIds: z.array(z.string().uuid()).length(2)
-        .refine((userIds) => new Set(userIds).size === 2),
-      confirmBothRecipientsAreTestDevices: z.literal(true),
-    }).parse(request.body);
+    const input = collisionSimulationRequestSchema.parse(request.body);
     const registeredDevices = await pool.query<{ userId: string }>(
       `SELECT user_id AS "userId"
          FROM collision_test_devices
         WHERE user_id = ANY($1::uuid[])`,
       [input.testUserIds],
     );
-    if (registeredDevices.rows.length !== 2) {
+    if (registeredDevices.rows.length !== input.testUserIds.length) {
       response.status(403).json({
-        error: 'Both recipients must be registered collision test devices',
+        error: 'Every recipient must be a registered collision test device',
       });
       return;
     }
@@ -350,13 +347,13 @@ app.post('/v1/moderation/test/collision-simulation', async (request, response, n
     const recipientSockets: WebSocket[] = [];
     for (const userId of input.testUserIds) {
       const socket = connections.get(userId);
-      if (!socket || socket.readyState !== WebSocket.OPEN) {
-        response.status(409).json({
-          error: 'Both test accounts must be connected with safety tracking active',
-        });
-        return;
-      }
-      recipientSockets.push(socket);
+      if (socket?.readyState === WebSocket.OPEN) recipientSockets.push(socket);
+    }
+    if (recipientSockets.length === 0) {
+      response.status(409).json({
+        error: 'At least one test account must be connected with safety tracking active',
+      });
+      return;
     }
 
     const roadResult = await pool.query<{

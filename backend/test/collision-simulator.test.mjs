@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { collisionSimulationRequestSchema } from '../dist/collision-simulation.js';
 import { calculateSameRoadCollisionRisk } from '../dist/telemetry.js';
 
 const firstVehicle = {
@@ -9,6 +10,15 @@ const firstVehicle = {
   headingDegrees: 0,
   recordedAt: new Date().toISOString(),
 };
+
+test('simulation request can target a single allowlisted account', () => {
+  const request = collisionSimulationRequestSchema.parse({
+    testUserIds: ['00000000-0000-4000-8000-000000000001'],
+    confirmRecipientsAreTestDevices: true,
+  });
+
+  assert.equal(request.testUserIds.length, 1);
+});
 
 test('simulated approaching vehicles on the same road produce a high-risk warning', () => {
   const secondVehicle = {
