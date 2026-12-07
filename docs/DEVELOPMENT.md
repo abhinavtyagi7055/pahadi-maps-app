@@ -84,6 +84,24 @@ On first launch, choose **Traveler** or **Local community helper**, enter a name
 
 In development mode, the backend generates a random six-digit verification code and returns it in its development response. It expires after five minutes and allows up to five attempts. The app displays and fills in the code for testing; no SMS is sent. This is not proof of phone ownership and must not be used in production.
 
+### Demo on a physical Android phone without SMS
+
+For a local demo, keep the backend in development mode and the phone on the same trusted Wi-Fi network as the PC. Find the PC's Wi-Fi IPv4 address with `ipconfig`, start the backend from the repository root, and build a debug APK with that address:
+
+```powershell
+Set-Location "C:\flutter app\pahadi_maps_app"
+.\node_modules\.bin\neon-env.cmd run -- cmd.exe /c npm.cmd --prefix backend run dev
+```
+
+In another terminal:
+
+```powershell
+Set-Location "C:\flutter app\pahadi_maps_app\frontend"
+flutter build apk --debug --dart-define=API_BASE_URL=http://PC-WIFI-IP:8080
+```
+
+Replace `PC-WIFI-IP` with the PC's IPv4 address, then install `frontend\build\app\outputs\flutter-apk\app-debug.apk` on the phone. The debug-only Android network policy allows the local HTTP connection; release builds continue to disallow cleartext traffic. Keep this development server and APK on a trusted network; the development OTP is returned by the API and is not real phone verification. The local API uses the linked Neon database, so accounts created during the demo are stored there.
+
 Debug builds start near Rohtang Pass and show two clearly labeled development-only sample map markers. They are not real or verified businesses and are excluded from release builds.
 
 ## Troubleshooting
