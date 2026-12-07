@@ -736,7 +736,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     );
     if (submitted == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Place submitted for community review.')),
+        const SnackBar(
+            content: Text('Place added and visible to nearby travelers.')),
       );
     }
   }
@@ -1468,7 +1469,9 @@ class _NearbyPlacesScreenState extends State<NearbyPlacesScreen> {
           children: [
             const ListTile(
               title: Text('Community recommendations'),
-              subtitle: Text('Nearby places and development samples'),
+              subtitle: Text(
+                'Community-submitted places; details are not independently verified.',
+              ),
             ),
             if (filtered.any((business) => business['isSample'] == true))
               const Padding(

@@ -38,11 +38,12 @@ class _BusinessFormScreenState extends State<BusinessFormScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
+      final phoneNumber = _phone.text.trim();
       await widget.api.createBusiness({
         'name': _name.text.trim(),
         'category': _category,
         'description': _description.text.trim(),
-        'phoneNumber': _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+        if (phoneNumber.isNotEmpty) 'phoneNumber': phoneNumber,
         'latitude': widget.latitude,
         'longitude': widget.longitude,
       });
@@ -122,12 +123,12 @@ class _BusinessFormScreenState extends State<BusinessFormScreen> {
               const SizedBox(height: 20),
               FilledButton(
                 onPressed: _saving ? null : _save,
-                child: Text(
-                    _saving ? 'Submitting…' : 'Submit for community review'),
+                child: Text(_saving ? 'Adding…' : 'Add place'),
               ),
               const SizedBox(height: 8),
               const Text(
-                'New listings are reviewed before appearing in traveler recommendations.',
+                'Places appear to nearby travelers immediately. Community-submitted '
+                'details are not independently verified.',
                 textAlign: TextAlign.center,
               ),
             ],

@@ -15,7 +15,7 @@ flutter run --dart-define=MAP_STYLE_URL=https://your-map-style/style.json
 
 For production, use a map style, vector tiles, geocoding, and routing provider that permits your expected traffic, or host suitable services yourself. Public OpenStreetMap tile servers are not a production tile service. Route previews are not turn-by-turn navigation and do not guarantee mountain roads are open or safe.
 
-Load licensed road data into `road_segments` before enabling map matching or blind-curve alerts. Nearby road geometries are overlaid from PostGIS, and verified community businesses appear as map pins. Review submitted businesses before setting `businesses.verified = TRUE`.
+Load licensed road data into `road_segments` before enabling map matching or blind-curve alerts. Nearby road geometries are overlaid from PostGIS. Community business submissions appear to travelers immediately; they are not independently verified, so users should confirm details before relying on them.
 
 ## SMS and phone verification
 
@@ -54,9 +54,9 @@ The production server deliberately does not return OTP codes in API responses. R
 
 Keep the service-account JSON private. Firebase Messaging has a free usage tier, subject to Firebase's current terms and quotas.
 
-## Moderation and account deletion
+## Business review and account deletion
 
-Set a strong `MODERATOR_API_TOKEN` in `backend/.env`. The moderation API uses `GET /v1/moderation/businesses/pending` and `POST /v1/moderation/businesses/:id/verify`, authenticated with the `x-moderator-token` header.
+Business submissions are visible immediately and do not require approval. New rows start with `businesses.verified = FALSE`; this flag tracks whether a moderator has reviewed the listing, but does not hide it from traveler searches. To review listings, set a strong `MODERATOR_API_TOKEN` in `backend/.env`. The optional review API uses `GET /v1/moderation/businesses/pending` and `POST /v1/moderation/businesses/:id/verify`, authenticated with the `x-moderator-token` header.
 
 The authenticated `DELETE /v1/account` endpoint removes the user and associated SOS, telemetry, push, and business records.
 

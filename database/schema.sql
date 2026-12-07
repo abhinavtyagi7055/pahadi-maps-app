@@ -59,7 +59,7 @@ CREATE INDEX IF NOT EXISTS road_segments_geometry_gist ON road_segments USING GI
 CREATE INDEX IF NOT EXISTS road_segments_geography_gist
   ON road_segments USING GIST ((geometry::geography));
 
--- New places stay hidden until someone reviews them.
+-- Review status is tracked separately; it does not control listing visibility.
 CREATE TABLE IF NOT EXISTS businesses (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   owner_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,

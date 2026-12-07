@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:pahadi_maps/screens/business_form_screen.dart';
 import 'package:pahadi_maps/screens/map_home_screen.dart';
 import 'package:pahadi_maps/screens/registration_screen.dart';
 import 'package:pahadi_maps/services/api_client.dart';
@@ -9,6 +12,43 @@ import 'package:pahadi_maps/services/map_search_service.dart';
 import 'package:pahadi_maps/theme/app_theme.dart';
 
 void main() {
+  testWidgets('adding a place publishes immediately and omits blank phone',
+      (tester) async {
+    Map<String, dynamic>? submitted;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BusinessFormScreen(
+          api: ApiClient(
+            client: MockClient((request) async {
+              submitted = jsonDecode(request.body) as Map<String, dynamic>;
+              return http.Response(
+                '{"status":"published"}',
+                201,
+                headers: {'content-type': 'application/json'},
+              );
+            }),
+          ),
+          latitude: 32.37,
+          longitude: 77.24,
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Mountain Cafe');
+    expect(find.text('Add place'), findsOneWidget);
+    expect(
+      find.textContaining('appear to nearby travelers immediately'),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.text('Add place'));
+    await tester.tap(find.text('Add place'));
+    await tester.pumpAndSettle();
+
+    expect(submitted, isNotNull);
+    expect(submitted!.containsKey('phoneNumber'), isFalse);
+    expect(submitted!['name'], 'Mountain Cafe');
+  });
+
   test('Pahadi Maps uses the mountain-safety green palette', () {
     expect(AppTheme.green, const Color(0xFFD9F2BB));
     expect(AppTheme.red, const Color(0xFFC62828));

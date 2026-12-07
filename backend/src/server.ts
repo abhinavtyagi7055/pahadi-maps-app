@@ -296,8 +296,7 @@ app.get('/v1/businesses', async (request, response, next) => {
               ST_Distance(location::geography,
                 ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography) AS "distanceMeters"
          FROM businesses
-        WHERE verified = TRUE
-          AND ST_DWithin(location::geography,
+        WHERE ST_DWithin(location::geography,
                 ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography, $3)
           AND ($4::business_category IS NULL OR category = $4)
         ORDER BY location <-> ST_SetSRID(ST_MakePoint($1, $2), 4326)
@@ -354,7 +353,7 @@ app.post('/v1/businesses', requireAuth, async (request: AuthenticatedRequest, re
       [request.user.id, input.name, input.category, input.description ?? null,
         input.phoneNumber ?? null, input.longitude, input.latitude],
     );
-    response.status(201).json({ business: result.rows[0], status: 'pending_review' });
+    response.status(201).json({ business: result.rows[0], status: 'published' });
   } catch (error) {
     next(error);
   }
