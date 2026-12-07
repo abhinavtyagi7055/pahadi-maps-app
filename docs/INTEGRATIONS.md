@@ -21,7 +21,11 @@ Load licensed road data into `road_segments` before enabling map matching or bli
 
 Set `SMS_PROVIDER_URL` and `SMS_PROVIDER_AUTH_TOKEN` in `backend/.env` to connect a provider endpoint that accepts `{ phoneNumber, message }` and returns a successful HTTP status.
 
-No SMS provider is configured by default. Production OTP requests fail until a provider-backed SMS adapter is configured. Real SMS delivery is not guaranteed to be free.
+To use TextBee, install and connect its Android gateway app to an online phone with an active SIM, then create an API key in the TextBee dashboard. Set `TEXTBEE_API_KEY` in the Render service environment (or `backend/.env` for local production testing). Optionally set `TEXTBEE_DEVICE_ID` to select a specific gateway phone; otherwise TextBee uses its default device. The backend sends OTPs through TextBee's `POST /api/v1/gateway/send-sms` API and keeps the API key on the server.
+
+TextBee's current Free plan includes up to 300 messages per month and 50 per day for one active device. Messages are sent through that phone's SIM, so the phone must remain online; carrier plan charges may still apply. TextBee accepting a message means it is queued, not guaranteed delivered. See the [TextBee send API](https://textbee.dev/docs/sending-sms/sending-sms) and [current plan limits](https://textbee.dev/docs/pricing).
+
+Production OTP requests fail until an SMS provider is configured. Never put the TextBee API key in the Flutter app, source control, or chat. After setting it in Render, save and redeploy; the public API will send real SMS and will not return the OTP in its response.
 
 ## Free hosted demo
 

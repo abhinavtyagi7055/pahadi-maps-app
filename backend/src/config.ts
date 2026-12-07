@@ -9,6 +9,8 @@ const schema = z.object({
   SOS_RADIUS_METERS: z.coerce.number().positive().max(10000).default(10000),
   SMS_PROVIDER_URL: z.string().url().optional(),
   SMS_PROVIDER_AUTH_TOKEN: z.string().optional(),
+  TEXTBEE_API_KEY: z.string().optional(),
+  TEXTBEE_DEVICE_ID: z.string().optional(),
   FIREBASE_PROJECT_ID: z.string().optional(),
   FIREBASE_SERVICE_ACCOUNT_JSON: z.string().optional(),
   MODERATOR_API_TOKEN: z.string().min(32).optional(),
