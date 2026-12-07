@@ -23,6 +23,24 @@ Set `SMS_PROVIDER_URL` and `SMS_PROVIDER_AUTH_TOKEN` in `backend/.env` to connec
 
 No SMS provider is configured by default. Production OTP requests fail until a provider-backed SMS adapter is configured. Real SMS delivery is not guaranteed to be free.
 
+## Free hosted demo
+
+The root [`render.yaml`](../render.yaml) can deploy the API as a Render web service. Use a Neon Postgres project for the database:
+
+1. Create a Neon project and enable PostGIS by running `CREATE EXTENSION IF NOT EXISTS postgis;` in its SQL editor.
+2. Run [`database/schema.sql`](../database/schema.sql) against that database.
+3. In Render, create a Blueprint from this repository and provide the Neon connection string for `DATABASE_URL`. Render generates `JWT_SECRET`.
+4. After the API deploys, use its HTTPS URL as `API_BASE_URL` when building the Android app:
+
+   ```powershell
+   Set-Location "C:\flutter app\pahadi_maps_app\frontend"
+   flutter build apk --release --dart-define=API_BASE_URL=https://your-api.onrender.com
+   ```
+
+This is a demo setup, not production hosting. Render's free web service spins down after 15 minutes without traffic and can take about a minute to start again. Neon Free suspends compute after inactivity. These cold starts can delay SOS requests, and free tiers have no uptime guarantee. Render's free Postgres expires after 30 days, so use an external database such as Neon rather than Render's free database.
+
+The production server deliberately does not return OTP codes in API responses. Real SMS OTP cannot be enabled without configuring an SMS provider and its credentials in the Render dashboard; don't use development mode or put secrets in source control. Firebase Phone Auth also requires a billing-enabled Firebase plan for SMS. Firebase Cloud Messaging can be configured separately for helper push notifications; without it, SOS reaches only helpers currently connected to the live service. Apply [`database/migrations/20261129_push_tokens.sql`](../database/migrations/20261129_push_tokens.sql) before configuring push.
+
 ## Push notifications
 
 1. Create a Firebase project and register the Android app.
