@@ -282,6 +282,42 @@ app.get('/v1/moderation/businesses/pending', async (request, response, next) => 
   }
 });
 
+app.post('/v1/moderation/test/collision-alert', async (request, response, next) => {
+  try {
+    if (!config.MODERATOR_API_TOKEN ||
+        request.header('x-moderator-token') !== config.MODERATOR_API_TOKEN) {
+      response.status(401).json({ error: 'Moderator authentication required' });
+      return;
+    }
+    if (!config.FIREBASE_PROJECT_ID || !config.FIREBASE_SERVICE_ACCOUNT_JSON) {
+      response.status(503).json({ error: 'Firebase push notifications are not configured' });
+      return;
+    }
+    z.object({
+      confirmAllRecipientsAreTestDevices: z.literal(true),
+    }).parse(request.body);
+    const result = await pool.query<{ token: string }>(
+      'SELECT token FROM push_tokens',
+    );
+    if (result.rows.length === 0) {
+      response.status(409).json({ error: 'No registered push tokens are available' });
+      return;
+    }
+    await sendPushNotification(
+      result.rows.map((row) => row.token),
+      'TEST: HIGH collision warning',
+      'TEST ONLY: Simulated highest-level collision warning. No real collision is occurring.',
+      { type: 'collision_risk_test', risk: 'high', test: 'true' },
+    );
+    response.status(202).json({
+      status: 'test_broadcast_accepted',
+      recipientCount: result.rows.length,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.get('/v1/businesses', async (request, response, next) => {
   try {
     const input = z.object({

@@ -58,6 +58,8 @@ Keep the service-account JSON private. Firebase Messaging has a free usage tier,
 
 Business submissions are visible immediately and do not require approval. New rows start with `businesses.verified = FALSE`; this flag tracks whether a moderator has reviewed the listing, but does not hide it from traveler searches. To review listings, set a strong `MODERATOR_API_TOKEN` in `backend/.env`. The optional review API uses `GET /v1/moderation/businesses/pending` and `POST /v1/moderation/businesses/:id/verify`, authenticated with the `x-moderator-token` header.
 
+For controlled testing only, `POST /v1/moderation/test/collision-alert` sends a clearly labeled high-priority test notification to every registered push token. It requires `MODERATOR_API_TOKEN`, `FIREBASE_PROJECT_ID`, and `FIREBASE_SERVICE_ACCOUNT_JSON`. Only call it when every registered device is a test device. Send `{"confirmAllRecipientsAreTestDevices":true}` in the JSON body with the moderator token in `x-moderator-token`.
+
 The authenticated `DELETE /v1/account` endpoint removes the user and associated SOS, telemetry, push, and business records.
 
 ## Android release signing
