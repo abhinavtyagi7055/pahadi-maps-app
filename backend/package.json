@@ -8,7 +8,9 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
-    "test": "npm run build && node --test test/*.test.mjs"
+    "test": "npm run build && node --test test/*.test.mjs",
+    "test:collision": "npm run build && node --test test/collision-simulator.test.mjs",
+    "roads:dehradun": "npm run build && node scripts/import-dehradun-roads.mjs"
   },
   "engines": {
     "node": ">=22"

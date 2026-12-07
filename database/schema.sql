@@ -128,4 +128,10 @@ CREATE INDEX IF NOT EXISTS telemetry_logs_location_geog_gist
   ON telemetry_logs USING GIST ((location::geography));
 CREATE INDEX IF NOT EXISTS telemetry_logs_received_at ON telemetry_logs (received_at);
 
+-- Only explicitly listed test accounts can receive simulated collision alerts.
+CREATE TABLE IF NOT EXISTS collision_test_devices (
+  user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  added_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 COMMIT;

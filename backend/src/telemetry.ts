@@ -6,11 +6,28 @@ export interface Telemetry {
   recordedAt: string;
 }
 
+export interface CollisionRisk {
+  risk: 'low' | 'elevated' | 'high';
+  timeToConflictSeconds: number | null;
+}
+
+export function calculateSameRoadCollisionRisk(
+  own: Telemetry,
+  ownRoadId: string | null,
+  other: Telemetry,
+  otherRoadId: string | null,
+  blindCurve: boolean,
+): CollisionRisk | null {
+  if (ownRoadId === null || ownRoadId !== otherRoadId) return null;
+  const result = calculateCollisionRisk(own, other, blindCurve);
+  return result.risk === 'low' ? null : result;
+}
+
 export function calculateCollisionRisk(
   own: Telemetry,
   other: Telemetry,
   blindCurve: boolean,
-): { risk: 'low' | 'elevated' | 'high'; timeToConflictSeconds: number | null } {
+): CollisionRisk {
   const radians = Math.PI / 180;
   const latitude = ((own.latitude + other.latitude) / 2) * radians;
   // Work in meters around the two cars; that's close enough for this short range.

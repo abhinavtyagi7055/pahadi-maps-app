@@ -1255,11 +1255,17 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                             : Colors.brown,
                       ),
                       title: Text(
-                        _lastRisk!['source'] == 'offline_estimate'
-                            ? 'Offline vehicle-position estimate'
-                            : 'Vehicle collision risk',
+                        _lastRisk!['test'] == true
+                            ? 'TEST: Simulated collision warning'
+                            : _lastRisk!['source'] == 'offline_estimate'
+                                ? 'Offline vehicle-position estimate'
+                                : 'Vehicle collision risk',
                       ),
-                      subtitle: const Text('Slow down and proceed carefully.'),
+                      subtitle: Text(
+                        _lastRisk!['test'] == true
+                            ? 'TEST ONLY. No real collision is occurring.'
+                            : 'Slow down and proceed carefully.',
+                      ),
                     ),
                   ),
                 if (_roads.any(

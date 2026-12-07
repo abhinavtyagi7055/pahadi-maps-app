@@ -12,7 +12,10 @@ import { pool } from './db.js';
 import { requestPhoneVerification, sendPhoneVerification, verifyPhoneCode } from './phone-otp.js';
 import { matchRoad } from './road-matching.js';
 import { findNearbyHelpers } from './sos-router.js';
-import { calculateCollisionRisk, type Telemetry } from './telemetry.js';
+import {
+  calculateSameRoadCollisionRisk,
+  type Telemetry,
+} from './telemetry.js';
 import { sendPushNotification } from './push.js';
 
 const app = express();
@@ -312,6 +315,127 @@ app.post('/v1/moderation/test/collision-alert', async (request, response, next) 
     response.status(202).json({
       status: 'test_broadcast_accepted',
       recipientCount: result.rows.length,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post('/v1/moderation/test/collision-simulation', async (request, response, next) => {
+  try {
+    if (!config.MODERATOR_API_TOKEN ||
+        request.header('x-moderator-token') !== config.MODERATOR_API_TOKEN) {
+      response.status(401).json({ error: 'Moderator authentication required' });
+      return;
+    }
+
+    const input = z.object({
+      testUserIds: z.array(z.string().uuid()).length(2)
+        .refine((userIds) => new Set(userIds).size === 2),
+      confirmBothRecipientsAreTestDevices: z.literal(true),
+    }).parse(request.body);
+    const registeredDevices = await pool.query<{ userId: string }>(
+      `SELECT user_id AS "userId"
+         FROM collision_test_devices
+        WHERE user_id = ANY($1::uuid[])`,
+      [input.testUserIds],
+    );
+    if (registeredDevices.rows.length !== 2) {
+      response.status(403).json({
+        error: 'Both recipients must be registered collision test devices',
+      });
+      return;
+    }
+
+    const recipientSockets: WebSocket[] = [];
+    for (const userId of input.testUserIds) {
+      const socket = connections.get(userId);
+      if (!socket || socket.readyState !== WebSocket.OPEN) {
+        response.status(409).json({
+          error: 'Both test accounts must be connected with safety tracking active',
+        });
+        return;
+      }
+      recipientSockets.push(socket);
+    }
+
+    const roadResult = await pool.query<{
+      roadId: string;
+      latitudeA: string;
+      longitudeA: string;
+      latitudeB: string;
+      longitudeB: string;
+      headingA: string;
+      headingB: string;
+    }>(
+      `WITH candidates AS (
+         SELECT road_id, geometry,
+                40.0 / ST_Length(geometry::geography) AS fraction_delta
+           FROM road_segments
+          WHERE ST_Length(geometry::geography) >= 100
+          ORDER BY road_id
+          LIMIT 1
+       ), positions AS (
+         SELECT road_id,
+                ST_LineInterpolatePoint(geometry, 0.5 - fraction_delta) AS point_a,
+                ST_LineInterpolatePoint(geometry, 0.5 + fraction_delta) AS point_b
+           FROM candidates
+       )
+       SELECT road_id AS "roadId",
+              ST_Y(point_a)::text AS "latitudeA",
+              ST_X(point_a)::text AS "longitudeA",
+              ST_Y(point_b)::text AS "latitudeB",
+              ST_X(point_b)::text AS "longitudeB",
+              DEGREES(ST_Azimuth(point_a::geography, point_b::geography))::text AS "headingA",
+              DEGREES(ST_Azimuth(point_b::geography, point_a::geography))::text AS "headingB"
+         FROM positions`,
+    );
+    const road = roadResult.rows[0];
+    if (!road) {
+      response.status(409).json({ error: 'No suitable imported road is available for simulation' });
+      return;
+    }
+
+    const recordedAt = new Date().toISOString();
+    const risk = calculateSameRoadCollisionRisk(
+      {
+        latitude: Number(road.latitudeA),
+        longitude: Number(road.longitudeA),
+        speedMps: 20,
+        headingDegrees: Number(road.headingA),
+        recordedAt,
+      },
+      road.roadId,
+      {
+        latitude: Number(road.latitudeB),
+        longitude: Number(road.longitudeB),
+        speedMps: 20,
+        headingDegrees: Number(road.headingB),
+        recordedAt,
+      },
+      road.roadId,
+      false,
+    );
+    if (risk?.risk !== 'high') {
+      response.status(409).json({
+        error: 'Could not produce a high-risk scenario from the loaded road geometry',
+      });
+      return;
+    }
+
+    const alert = JSON.stringify({
+      type: 'collision_risk',
+      ...risk,
+      roadId: road.roadId,
+      test: true,
+    });
+    for (const socket of recipientSockets) socket.send(alert);
+
+    response.status(202).json({
+      status: 'test_collision_alert_sent',
+      recipientCount: recipientSockets.length,
+      risk: risk.risk,
+      roadId: road.roadId,
     });
   } catch (error) {
     next(error);
@@ -685,10 +809,14 @@ sockets.on('connection', (socket: WebSocket, userId: string) => {
           Date.now() - Date.parse(peer.telemetry.recordedAt) < 30_000)
         : [];
       for (const [peerId, peer] of nearby) {
-        const risk = calculateCollisionRisk(
-          telemetry, peer.telemetry, matchedRoad?.blindCurve ?? false,
+        const risk = calculateSameRoadCollisionRisk(
+          telemetry,
+          matchedRoad?.roadId ?? null,
+          peer.telemetry,
+          peer.roadId,
+          matchedRoad?.blindCurve ?? false,
         );
-        if (risk.risk !== 'low') {
+        if (risk !== null) {
           const ownSocket = connections.get(userId);
           const peerSocket = connections.get(peerId);
           const alert = JSON.stringify({

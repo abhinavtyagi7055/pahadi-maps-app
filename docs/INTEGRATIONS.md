@@ -15,7 +15,7 @@ flutter run --dart-define=MAP_STYLE_URL=https://your-map-style/style.json
 
 For production, use a map style, vector tiles, geocoding, and routing provider that permits your expected traffic, or host suitable services yourself. Public OpenStreetMap tile servers are not a production tile service. Route previews are not turn-by-turn navigation and do not guarantee mountain roads are open or safe.
 
-Load licensed road data into `road_segments` before enabling map matching or blind-curve alerts. Nearby road geometries are overlaid from PostGIS. Community business submissions appear to travelers immediately; they are not independently verified, so users should confirm details before relying on them.
+Load licensed road data into `road_segments` before enabling map matching or collision warnings. To import the Dehradun district road network from OpenStreetMap, run `npm run roads:dehradun` in `backend` for a dry run, then `npm run roads:dehradun -- --apply` with the target `DATABASE_URL` set. The importer keeps its rows in an `osm:dehradun:` namespace, refreshes them on repeat runs, and leaves manually verified `narrow` and `blind_curve` flags unchanged; OSM road geometry alone does not assert those hazards. OpenStreetMap data is made available under the ODbL; attribute © OpenStreetMap contributors. Nearby road geometries are overlaid from PostGIS. Community business submissions appear to travelers immediately; they are not independently verified, so users should confirm details before relying on them.
 
 ## SMS and phone verification
 
@@ -48,17 +48,32 @@ The production server deliberately does not return OTP codes in API responses. R
 ## Push notifications
 
 1. Create a Firebase project and register the Android app.
-2. Place the Firebase `google-services.json` file in `frontend/android/app/`.
+2. Register the Android package `com.pahadimaps.app`, then place its `google-services.json` file in `frontend/android/app/`. The Google Services Gradle plugin is configured in the Android Gradle files.
 3. Run [`database/migrations/20261129_push_tokens.sql`](../database/migrations/20261129_push_tokens.sql) as the database owner.
-4. Set `FIREBASE_PROJECT_ID` and `FIREBASE_SERVICE_ACCOUNT_JSON` in `backend/.env`.
+4. Create a service account with permission to send Firebase Cloud Messaging messages. Set `FIREBASE_PROJECT_ID` and the complete service-account JSON as `FIREBASE_SERVICE_ACCOUNT_JSON` in the Render service's environment. Keep the JSON secret and out of source control.
+5. Set a random `MODERATOR_API_TOKEN` of at least 32 characters in Render, and put the same value in your private local `backend/.env` when you need to call the test endpoint.
+6. Rebuild and install the Android app on each test phone, sign in, and allow notifications. Push tokens are registered after a session is restored or a user signs in.
 
-Keep the service-account JSON private. Firebase Messaging has a free usage tier, subject to Firebase's current terms and quotas.
+Check that the `push_tokens` table contains only the intended test devices before broadcasting. Firebase Messaging has a free usage tier, subject to Firebase's current terms and quotas.
 
 ## Business review and account deletion
 
 Business submissions are visible immediately and do not require approval. New rows start with `businesses.verified = FALSE`; this flag tracks whether a moderator has reviewed the listing, but does not hide it from traveler searches. To review listings, set a strong `MODERATOR_API_TOKEN` in `backend/.env`. The optional review API uses `GET /v1/moderation/businesses/pending` and `POST /v1/moderation/businesses/:id/verify`, authenticated with the `x-moderator-token` header.
 
 For controlled testing only, `POST /v1/moderation/test/collision-alert` sends a clearly labeled high-priority test notification to every registered push token. It requires `MODERATOR_API_TOKEN`, `FIREBASE_PROJECT_ID`, and `FIREBASE_SERVICE_ACCOUNT_JSON`. Only call it when every registered device is a test device. Send `{"confirmAllRecipientsAreTestDevices":true}` in the JSON body with the moderator token in `x-moderator-token`.
+
+For a connected-device collision simulation, apply [`database/migrations/20261207_collision_test_devices.sql`](../database/migrations/20261207_collision_test_devices.sql), then add exactly two test accounts to `collision_test_devices` using their user IDs. For example, run this in the database SQL console, replacing the values with the two test accounts' phone numbers; do not share the numbers in chat:
+
+```sql
+INSERT INTO collision_test_devices (user_id)
+SELECT id FROM users
+WHERE phone_number IN ('+<test-phone-1>', '+<test-phone-2>')
+ON CONFLICT (user_id) DO NOTHING;
+
+SELECT user_id FROM collision_test_devices;
+```
+
+Both accounts must be signed in on separate phones with **Start safety tracking** active. Call `POST /v1/moderation/test/collision-simulation` with `{"testUserIds":["<user-id-1>","<user-id-2>"],"confirmBothRecipientsAreTestDevices":true}` and the moderator token in `x-moderator-token`. The endpoint selects a loaded Dehradun road, generates transient synthetic telemetry, and sends a visibly labeled TEST warning only to those two connected accounts; it does not persist the simulated locations or send push notifications. The app must be connected to the deployed backend for this test. Never use real accounts as test devices.
 
 The authenticated `DELETE /v1/account` endpoint removes the user and associated SOS, telemetry, push, and business records.
 

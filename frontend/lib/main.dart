@@ -40,6 +40,7 @@ class _PahadiMapsAppState extends State<PahadiMapsApp> {
       _session = session;
       _restored = true;
     });
+    unawaited(_notifications.registerCurrentToken());
   }
 
   Future<void> _signOut() async {
@@ -97,6 +98,9 @@ class _PahadiMapsAppState extends State<PahadiMapsApp> {
                     _session = snapshot.data;
                     _restored = true;
                   });
+                  if (snapshot.data != null) {
+                    unawaited(_notifications.registerCurrentToken());
+                  }
                 });
                 return const Scaffold(
                   body: Center(
