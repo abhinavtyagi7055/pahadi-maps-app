@@ -7,6 +7,7 @@ export interface MatchedRoad {
   latitude: number;
   longitude: number;
   blindCurve: boolean;
+  estimatedSharpCurve: boolean;
 }
 
 export async function matchRoad(
@@ -20,7 +21,17 @@ export async function matchRoad(
             ST_Y(point) AS latitude,
             ST_X(point) AS longitude,
             narrow,
-            blind_curve AS "blindCurve"
+            blind_curve AS "blindCurve",
+            EXISTS (
+              SELECT 1
+                FROM road_curve_zones AS curve_zone
+               WHERE curve_zone.road_id = candidate.road_id
+                 AND ST_DWithin(
+                   curve_zone.geometry::geography,
+                   candidate.point::geography,
+                   10
+                 )
+            ) AS "estimatedSharpCurve"
        FROM (
          SELECT road_id, name, narrow, blind_curve, geometry,
                 ST_ClosestPoint(geometry,

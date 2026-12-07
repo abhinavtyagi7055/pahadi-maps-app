@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { calculateCollisionRisk } from '../dist/telemetry.js';
+import {
+  calculateCollisionRisk,
+  resolveCurveRiskSource,
+} from '../dist/telemetry.js';
 
 const own = (overrides = {}) => ({
   latitude: 0,
@@ -38,6 +41,27 @@ test('does not warn about vehicles that are moving apart', () => {
     false,
   );
   assert.deepEqual(result, { risk: 'low', timeToConflictSeconds: null });
+});
+
+test('does not elevate opposing vehicles moving apart in an estimated curve zone', () => {
+  const result = calculateCollisionRisk(
+    own({ headingDegrees: 180 }),
+    own({ latitude: 0.0005, headingDegrees: 0 }),
+    true,
+  );
+  assert.equal(result.risk, 'low');
+});
+
+test('resolves curve risk from either vehicle and prefers verified data', () => {
+  assert.equal(
+    resolveCurveRiskSource(null, 'estimated_sharp_curve'),
+    'estimated_sharp_curve',
+  );
+  assert.equal(
+    resolveCurveRiskSource('estimated_sharp_curve', 'verified_blind_curve'),
+    'verified_blind_curve',
+  );
+  assert.equal(resolveCurveRiskSource(null, null), null);
 });
 
 test('detects a faster following vehicle as a rear-end TTC risk', () => {

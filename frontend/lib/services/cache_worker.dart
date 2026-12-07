@@ -273,6 +273,7 @@ Map<String, dynamic> _predictRisk(
   var nearestDistance = double.infinity;
   var highRisk = false;
   var elevatedRisk = false;
+  String? curveRiskSource;
   for (final row in peers) {
     final peer = jsonDecode(row['payload'] as String) as Map<String, dynamic>;
     final age =
@@ -318,18 +319,23 @@ Map<String, dynamic> _predictRisk(
                 (peerSpeed * math.cos(peerHeading * radians) -
                     ownSpeed * math.cos(currentHeading * radians))) /
         (distance > 0 ? distance : 1);
+    final curveRiskZone =
+        peer['blindCurve'] == true || peer['estimatedSharpCurve'] == true;
     if (convergingCourses && closingSpeed > 0 && distance < 500) {
       elevatedRisk = true;
     }
-    if (opposing && (peer['blindCurve'] == true) && distance < 250) {
+    if (opposing && curveRiskZone && closingSpeed > 0 && distance < 250) {
       elevatedRisk = true;
+      curveRiskSource = peer['blindCurve'] == true
+          ? 'verified_blind_curve'
+          : 'estimated_sharp_curve';
     }
     if ((convergingCourses &&
             closingSpeed > 0 &&
             distance < 100 &&
             distance / closingSpeed < 10) ||
         (opposing &&
-            peer['blindCurve'] == true &&
+            curveRiskZone &&
             distance < 150 &&
             closingSpeed > 0 &&
             distance / closingSpeed < 15) ||
@@ -347,6 +353,7 @@ Map<String, dynamic> _predictRisk(
     'nearestCachedVehicleMeters':
         nearestDistance.isFinite ? nearestDistance : null,
     'source': 'offline_estimate',
+    if (curveRiskSource != null) 'curveRiskSource': curveRiskSource,
   };
 }
 

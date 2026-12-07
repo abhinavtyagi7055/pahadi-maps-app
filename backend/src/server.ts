@@ -15,6 +15,8 @@ import { matchRoad } from './road-matching.js';
 import { findNearbyHelpers } from './sos-router.js';
 import {
   calculateSameRoadCollisionRisk,
+  resolveCurveRiskSource,
+  type CurveRiskSource,
   type Telemetry,
 } from './telemetry.js';
 import { sendPushNotification } from './push.js';
@@ -24,7 +26,11 @@ const server = createServer(app);
 const sockets = new WebSocketServer({ noServer: true, maxPayload: 4096 });
 // These maps are for live connections; the database keeps the longer-term data.
 const connections = new Map<string, WebSocket>();
-const latestTelemetry = new Map<string, { telemetry: Telemetry; roadId: string | null }>();
+const latestTelemetry = new Map<string, {
+  telemetry: Telemetry;
+  roadId: string | null;
+  curveRiskSource: CurveRiskSource | null;
+}>();
 const socketTickets = new Map<string, { userId: string; expiresAt: number }>();
 
 app.disable('x-powered-by');
@@ -783,6 +789,9 @@ sockets.on('connection', (socket: WebSocket, userId: string) => {
       lastMessageAt = now;
       const telemetry = telemetrySchema.parse(JSON.parse(data.toString()));
       const matchedRoad = await matchRoad(telemetry.latitude, telemetry.longitude);
+      const currentCurveRiskSource: CurveRiskSource | null = matchedRoad?.blindCurve
+        ? 'verified_blind_curve'
+        : matchedRoad?.estimatedSharpCurve ? 'estimated_sharp_curve' : null;
       await pool.query(
         `INSERT INTO telemetry_logs
           (user_id, event_id, location, speed_mps, heading_degrees, recorded_at, matched_road_id)
@@ -798,7 +807,11 @@ sockets.on('connection', (socket: WebSocket, userId: string) => {
       const previousTelemetry = latestTelemetry.get(userId)?.telemetry;
       if (isFresh && (previousTelemetry === undefined ||
         Date.parse(telemetry.recordedAt) > Date.parse(previousTelemetry.recordedAt))) {
-        latestTelemetry.set(userId, { telemetry, roadId: matchedRoad?.roadId ?? null });
+        latestTelemetry.set(userId, {
+          telemetry,
+          roadId: matchedRoad?.roadId ?? null,
+          curveRiskSource: currentCurveRiskSource,
+        });
       }
       const nearby = matchedRoad && isFresh
         ? [...latestTelemetry.entries()].filter(([id, peer]) =>
@@ -806,12 +819,16 @@ sockets.on('connection', (socket: WebSocket, userId: string) => {
           Date.now() - Date.parse(peer.telemetry.recordedAt) < 30_000)
         : [];
       for (const [peerId, peer] of nearby) {
+        const curveRiskSource = resolveCurveRiskSource(
+          currentCurveRiskSource,
+          peer.curveRiskSource,
+        );
         const risk = calculateSameRoadCollisionRisk(
           telemetry,
           matchedRoad?.roadId ?? null,
           peer.telemetry,
           peer.roadId,
-          matchedRoad?.blindCurve ?? false,
+          curveRiskSource !== null,
         );
         if (risk !== null) {
           const ownSocket = connections.get(userId);
@@ -819,6 +836,7 @@ sockets.on('connection', (socket: WebSocket, userId: string) => {
           const alert = JSON.stringify({
             type: 'collision_risk', risk, timeToConflictSeconds: risk.timeToConflictSeconds,
             roadId: matchedRoad?.roadId,
+            ...(curveRiskSource ? { curveRiskSource } : {}),
           });
           if (ownSocket?.readyState === WebSocket.OPEN) ownSocket.send(alert);
           if (peerSocket?.readyState === WebSocket.OPEN) peerSocket.send(alert);
@@ -830,6 +848,7 @@ sockets.on('connection', (socket: WebSocket, userId: string) => {
         matchedRoad,
         nearbyVehicles: nearby.map(([peerId, peer]) => ({
           userId: peerId,
+          curveRiskSource: peer.curveRiskSource,
           ...peer.telemetry,
         })),
       }));

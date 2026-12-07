@@ -434,12 +434,14 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         }
         final peers = decoded['nearbyVehicles'];
         if (peers is List<dynamic>) {
-          final matchedRoad = decoded['matchedRoad'] as Map<String, dynamic>?;
           await _cacheWorker.cachePeers([
             for (final rawPeer in peers)
               {
                 ...Map<String, dynamic>.from(rawPeer as Map),
-                'blindCurve': matchedRoad?['blindCurve'] == true,
+                'blindCurve':
+                    rawPeer['curveRiskSource'] == 'verified_blind_curve',
+                'estimatedSharpCurve':
+                    rawPeer['curveRiskSource'] == 'estimated_sharp_curve',
               },
           ]);
         }
@@ -1257,14 +1259,26 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                       title: Text(
                         _lastRisk!['test'] == true
                             ? 'TEST: Simulated collision warning'
-                            : _lastRisk!['source'] == 'offline_estimate'
-                                ? 'Offline vehicle-position estimate'
-                                : 'Vehicle collision risk',
+                            : _lastRisk!['curveRiskSource'] ==
+                                    'estimated_sharp_curve'
+                                ? 'Estimated sharp-curve collision risk'
+                                : _lastRisk!['curveRiskSource'] ==
+                                        'verified_blind_curve'
+                                    ? 'Blind-curve collision risk'
+                                    : _lastRisk!['source'] == 'offline_estimate'
+                                        ? 'Offline vehicle-position estimate'
+                                        : 'Vehicle collision risk',
                       ),
                       subtitle: Text(
                         _lastRisk!['test'] == true
                             ? 'TEST ONLY. No real collision is occurring.'
-                            : 'Slow down and proceed carefully.',
+                            : _lastRisk!['curveRiskSource'] ==
+                                    'estimated_sharp_curve'
+                                ? 'Curve estimated from road shape, not a verified blindspot. Slow down.'
+                                : _lastRisk!['curveRiskSource'] ==
+                                        'verified_blind_curve'
+                                    ? 'Blind curve. Slow down and proceed carefully.'
+                                    : 'Slow down and proceed carefully.',
                       ),
                     ),
                   ),

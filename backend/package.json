@@ -10,7 +10,8 @@
     "start": "node dist/server.js",
     "test": "npm run build && node --test test/*.test.mjs",
     "test:collision": "npm run build && node --test test/collision-simulator.test.mjs",
-    "roads:dehradun": "npm run build && node scripts/import-dehradun-roads.mjs"
+    "roads:dehradun": "npm run build && node scripts/import-dehradun-roads.mjs",
+    "roads:dehradun:curves": "npm run build && node scripts/rebuild-dehradun-curve-zones.mjs"
   },
   "engines": {
     "node": ">=22"
